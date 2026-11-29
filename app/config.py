@@ -89,6 +89,9 @@ class UIConfig(_Strict):
     scrollback_max: int = Field(default=100_000, ge=100, le=1_000_000)
     # Status bar with remote CPU / memory / disk "/" usage. The default polling
     # interval can be overridden per browser (never below 10 s).
+    # Characters that delimit a word on double-click selection (xterm.js wordSeparator;
+    # the default is xterm.js' own). Every character in the string is a separator.
+    word_separator: str = Field(default=" ()[]{}',\"`", min_length=1, max_length=64)
     stats_enabled: bool = True
     stats_interval: int = Field(default=60, ge=STATS_MIN_INTERVAL, le=3600)
 

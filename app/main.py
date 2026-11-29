@@ -222,6 +222,7 @@ def create_app(cfg: Optional[AppConfig] = None) -> FastAPI:
             "ui": {
                 "scrollback": c.ui.scrollback,
                 "scrollback_max": c.ui.scrollback_max,
+                "word_separator": c.ui.word_separator,
                 "stats_enabled": c.ui.stats_enabled,
                 "stats_interval": c.ui.stats_interval,
                 "stats_min_interval": STATS_MIN_INTERVAL,

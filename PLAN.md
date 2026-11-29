@@ -255,3 +255,9 @@ container. If it is ever recreated by another user, run
 `sudo chown 10001:10001 config/known_hosts` or `chmod 644 config/known_hosts`.
 To get longer sessions right now: raise `server.idle_timeout` in `config/config.yaml`
 (or `0` to disable) and run `docker compose restart`.
+
+## Follow-up: configurable word separator (implemented)
+
+- `ui.word_separator` (string, default = xterm.js default ` ()[]{}',"``), passed to `/api/hosts` and used
+  as the xterm `wordSeparator` for double-click selection. Every character is a separator (no `|` list syntax).
+  Config-only, no per-browser override.

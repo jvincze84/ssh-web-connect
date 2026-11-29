@@ -16,7 +16,7 @@
     activeId: null,
     nextId: 1,
     rememberedKey: null, // { key, passphrase } kept only in memory
-    ui: { scrollback: 10000, scrollback_max: 100000, stats_enabled: true, stats_interval: 60, stats_min_interval: 10 }, // server defaults (/api/hosts)
+    ui: { scrollback: 10000, scrollback_max: 100000, word_separator: " ()[]{}',\"`", stats_enabled: true, stats_interval: 60, stats_min_interval: 10 }, // server defaults (/api/hosts)
     userScrollback: null, // per-browser override (non-secret, kept in localStorage)
     userStatsInterval: null, // per-browser override, seconds
     userFontSize: null,   // per-browser override (non-secret, kept in localStorage)
@@ -174,6 +174,7 @@
         fontSize: effectiveFontSize(),
         scrollback: effectiveScrollback(),
         allowProposedApi: false,
+        wordSeparator: state.ui.word_separator,
         rightClickSelectsWord: false,
         theme: { background: "#0f1115", foreground: "#d8dee9" },
       });

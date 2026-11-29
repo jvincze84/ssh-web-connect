@@ -111,6 +111,7 @@ All settings live in one YAML file (`SSH_MANAGER_CONFIG`, default
 | `groups[].hosts[].idle_timeout` | | Per-host override of `server.idle_timeout` (seconds, 0 = never) |
 | `ui.scrollback` | `10000` | Default scrollback lines per terminal (100 to `scrollback_max`) |
 | `ui.scrollback_max` | `100000` | Upper bound for the per-browser override (max 1000000) |
+| `ui.word_separator` | `` ()[]{}',"` `` | Characters that delimit a word on double-click selection (each character is a separator, space included) |
 | `ui.stats_enabled` | `true` | Show the status bar (CPU / memory / disk `/` usage of the remote host) |
 | `ui.stats_interval` | `60` | Default status bar update interval in seconds (10 to 3600) |
 | `groups[].hosts[].insecure_skip_host_key_check` | `false` | **Dangerous**: disables host key verification |
