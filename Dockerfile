@@ -1,16 +1,17 @@
 # syntax=docker/dockerfile:1
 
-# ---- Stage 1: fetch pinned front-end assets (xterm.js) -----------------------
+# ---- Stage 1: fetch pinned front-end assets (xterm.js, terminal fonts) -------
 FROM node:22-alpine AS assets
 WORKDIR /build
-COPY frontend/package.json frontend/package-lock.json ./
+COPY frontend/package.json frontend/package-lock.json frontend/build-fonts.mjs ./
 RUN npm ci --ignore-scripts --no-audit --no-fund \
  && mkdir -p /vendor \
  && cp node_modules/@xterm/xterm/lib/xterm.js \
        node_modules/@xterm/xterm/css/xterm.css \
        node_modules/@xterm/addon-fit/lib/addon-fit.js \
        node_modules/@xterm/addon-web-links/lib/addon-web-links.js \
-       /vendor/
+       /vendor/ \
+ && node build-fonts.mjs /vendor
 
 # ---- Stage 2: Python dependencies --------------------------------------------
 FROM python:3.13-slim AS builder

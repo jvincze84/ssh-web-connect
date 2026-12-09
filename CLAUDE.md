@@ -34,9 +34,11 @@ The UI, logs, code comments and docs are all **in English**.
 - `app/stats.py`: fixed `STATS_COMMAND` (run via `conn.run` on a separate exec channel) and
   `parse_stats()` -> `{cpu, mem, disk}` percentages. `STATS_MIN_INTERVAL = 10` s.
 - `static/`: `index.html`, `assets/app.js` (an IIFE, no build step), `assets/style.css`.
-- `frontend/package.json` + lock: pinned xterm.js packages. The Dockerfile copies
-  their UMD bundles to `static/assets/vendor/`. That folder is gitignored and not
-  committed.
+- `frontend/package.json` + lock: pinned xterm.js and `@fontsource/*` font packages. The
+  Dockerfile copies the xterm UMD bundles to `static/assets/vendor/`, and
+  `frontend/build-fonts.mjs` copies the fonts (latin + latin-ext, 400/700, woff2) to
+  `vendor/fonts/` and generates `vendor/fonts/fonts.css` from the packages' own CSS. That
+  folder is gitignored and not committed.
 - `tests/test_app.py`: unit tests and an end-to-end test using an in-process asyncssh
   server.
 
@@ -75,6 +77,10 @@ browser message.
 - "Close others" (`closeOthers()`) closes all tabs except the active one with a single confirm.
   Every tab close goes through `Session.destroy()`, which closes the WebSocket with code 1000 so the
   server shuts the SSH connection down cleanly (`client_closed` in the audit log).
+- Terminal font: `TERMINAL_FONTS` in `app.js` must match `PACKAGES` in `frontend/build-fonts.mjs`.
+  The choice (font id) is kept in localStorage; "System default" is the original font stack.
+  A web font is passed to xterm.js only after `document.fonts.load()` finished
+  (`state.loadedFonts`), because xterm measures the cell size when `fontFamily` changes.
 - Double-click word selection uses `ui.word_separator` (string of separator chars, from `/api/hosts`
   `ui`) as the xterm.js `wordSeparator` option.
 - Double-clicking a host in the connect dialog submits the form when the key is filled
@@ -107,7 +113,7 @@ docker compose up -d --build
 - CSP: no inline `<script>`, no inline event handlers, no CDNs. `style-src` allows
   `'unsafe-inline'` only because xterm.js injects `<style>` elements.
 - The front end must never store the key in localStorage, sessionStorage or cookies.
-  (Only the non-secret scrollback and font size numbers are kept in localStorage.) Reconnect
+  (Only the non-secret scrollback, font size, font choice and stats interval are kept in localStorage.) Reconnect
   and duplicate may reuse the key only when the user ticked "Keep key"; never retain
   it silently.
 - Run a single uvicorn worker: the session limits are kept in process memory.

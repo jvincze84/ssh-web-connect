@@ -116,12 +116,16 @@ All settings live in one YAML file (`SSH_MANAGER_CONFIG`, default
 | `ui.stats_interval` | `60` | Default status bar update interval in seconds (10 to 3600) |
 | `groups[].hosts[].insecure_skip_host_key_check` | `false` | **Dangerous**: disables host key verification |
 
-Scrollback and the terminal font size (8 to 32 px, default 14) can be changed per
-browser with the gear icon in the top bar. Both are stored in `localStorage` (the
+Scrollback, the terminal font size (8 to 32 px, default 14) and the terminal font can be
+changed per browser with the gear icon in the top bar. They are stored in `localStorage` (the
 scrollback is clamped to `ui.scrollback_max`) and apply to open terminals immediately.
+The font defaults to the system monospace font; the alternatives (Cascadia Code, Fira Code,
+IBM Plex Mono, Inconsolata, JetBrains Mono, Roboto Mono, Source Code Pro, Ubuntu Mono) are
+bundled into the image from pinned `@fontsource` packages, served from the app itself
+(no CDN) and downloaded by the browser only when selected.
 The status bar update interval (minimum 10 s) is also a per-browser setting. The
 status bar needs a Linux host (`/proc`, `df`) and permission to run a command over SSH;
-otherwise it shows "n/a". The font size has no config key. Large scrollback multiplied by many
+otherwise it shows "n/a". The font size and font have no config key. Large scrollback multiplied by many
 tabs uses a lot of browser memory: roughly 100k lines x 10 tabs can reach hundreds of MB.
 
 Hosts are organised **by group**: the group is the top level and its hosts are listed

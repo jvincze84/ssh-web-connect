@@ -261,3 +261,16 @@ To get longer sessions right now: raise `server.idle_timeout` in `config/config.
 - `ui.word_separator` (string, default = xterm.js default ` ()[]{}',"``), passed to `/api/hosts` and used
   as the xterm `wordSeparator` for double-click selection. Every character is a separator (no `|` list syntax).
   Config-only, no per-browser override.
+
+## Follow-up: terminal font selection (implemented)
+
+- Settings dialog (gear icon) has a "Font" select: "System default" (the original stack
+  `ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace`, unchanged default) or one of
+  eight bundled fonts: Cascadia Code, Fira Code, IBM Plex Mono, Inconsolata, JetBrains Mono,
+  Roboto Mono, Source Code Pro, Ubuntu Mono. Stored per browser in localStorage
+  (`ssh-manager.fontfamily`), applied to open terminals immediately. No config key.
+- Decision: fonts are bundled (pinned `@fontsource/*` npm packages, OFL/UFL licensed) instead of
+  relying on locally installed fonts, so the choice looks the same on every machine. Served from
+  the app (`font-src 'self'`, no CSP change); about 640 KB in the image, loaded lazily by the
+  browser only for the selected font. Only latin + latin-ext subsets, weights 400 and 700.
+- Open: not verified in a real browser (rendering and cell metrics after switching fonts).
