@@ -274,3 +274,13 @@ To get longer sessions right now: raise `server.idle_timeout` in `config/config.
   the app (`font-src 'self'`, no CSP change); about 640 KB in the image, loaded lazily by the
   browser only for the selected font. Only latin + latin-ext subsets, weights 400 and 700.
 - Open: not verified in a real browser (rendering and cell metrics after switching fonts).
+
+## Follow-up: Apply button in the settings dialog (implemented)
+
+- Buttons: `Use default`, `Cancel`, `Apply`, `Save`. Apply validates and applies the values to the
+  open terminals but keeps the dialog open, so font / size changes can be previewed behind it.
+- Decision: Cancel and Escape revert to the values from when the dialog was opened (snapshot),
+  even after Apply; only Save (or "Use default") keeps the change. Apply writes localStorage like
+  Save, the revert writes the old values back.
+- The settings dialog backdrop is lighter (15% instead of 60%) so the terminal stays visible.
+- Open: not verified in a real browser.

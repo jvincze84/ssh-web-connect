@@ -81,6 +81,10 @@ browser message.
   The choice (font id) is kept in localStorage; "System default" is the original font stack.
   A web font is passed to xterm.js only after `document.fonts.load()` finished
   (`state.loadedFonts`), because xterm measures the cell size when `fontFamily` changes.
+- Settings dialog: Apply (`applySettingsForm()`) previews on open terminals without closing; Save
+  applies and closes. `openSettings()` takes a snapshot, and the dialog's `close` event restores it
+  unless Save or "Use default" cleared it (Cancel/Escape revert Apply). New settings must be added
+  to the snapshot too. The settings dialog has a lighter `::backdrop` so the preview is visible.
 - Double-click word selection uses `ui.word_separator` (string of separator chars, from `/api/hosts`
   `ui`) as the xterm.js `wordSeparator` option.
 - Double-clicking a host in the connect dialog submits the form when the key is filled

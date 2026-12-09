@@ -808,6 +808,12 @@
       `Lines kept per terminal (100 to ${state.ui.scrollback_max}; server default ${state.ui.scrollback}). ` +
       "Large values multiplied by many tabs use a lot of browser memory.";
     $("settings-error").textContent = "";
+    settingsSnapshot = {
+      scrollback: state.userScrollback,
+      statsInterval: state.userStatsInterval,
+      fontSize: state.userFontSize,
+      fontFamily: state.userFontFamily,
+    };
     $("settings-dialog").showModal();
     input.focus();
   }
@@ -856,27 +862,49 @@
     loadTerminalFont(state.userFontFamily);
   }
 
-  function submitSettings(ev) {
-    ev.preventDefault();
+  // Values when the dialog was opened: Apply previews changes on the open terminals, and
+  // closing without Save (Cancel, Escape) restores these.
+  let settingsSnapshot = null;
+
+  function restoreSettingsSnapshot() {
+    const snap = settingsSnapshot;
+    settingsSnapshot = null;
+    if (!snap) return;
+    if (state.userScrollback !== snap.scrollback) applyScrollback(snap.scrollback);
+    if (state.userStatsInterval !== snap.statsInterval) applyStatsInterval(snap.statsInterval);
+    if (state.userFontSize !== snap.fontSize) applyFontSize(snap.fontSize);
+    if (state.userFontFamily !== snap.fontFamily) applyFontFamily(snap.fontFamily);
+  }
+
+  // Validates the form and applies it to all terminals. Returns false on a validation error.
+  function applySettingsForm() {
+    $("settings-error").textContent = "";
     const n = parseInt($("scrollback-input").value, 10);
     if (!Number.isFinite(n) || n < 100 || n > state.ui.scrollback_max) {
       $("settings-error").textContent = `Scrollback: enter a number between 100 and ${state.ui.scrollback_max}.`;
-      return;
+      return false;
     }
     const f = parseInt($("fontsize-input").value, 10);
     if (!Number.isFinite(f) || f < MIN_FONT_SIZE || f > MAX_FONT_SIZE) {
       $("settings-error").textContent = `Font size: enter a number between ${MIN_FONT_SIZE} and ${MAX_FONT_SIZE}.`;
-      return;
+      return false;
     }
     const si = parseInt($("stats-interval-input").value, 10);
     if (state.ui.stats_enabled && (!Number.isFinite(si) || si < state.ui.stats_min_interval || si > MAX_STATS_INTERVAL)) {
       $("settings-error").textContent = `Status bar interval: enter a number between ${state.ui.stats_min_interval} and ${MAX_STATS_INTERVAL}.`;
-      return;
+      return false;
     }
     if (state.ui.stats_enabled) applyStatsInterval(si === state.ui.stats_interval ? null : si);
     applyScrollback(n === state.ui.scrollback ? null : n);
     applyFontSize(f === DEFAULT_FONT_SIZE ? null : f);
     applyFontFamily($("fontfamily-input").value || null);
+    return true;
+  }
+
+  function submitSettings(ev) {
+    ev.preventDefault();
+    if (!applySettingsForm()) return;
+    settingsSnapshot = null; // saved: keep the new values
     $("settings-dialog").close();
   }
 
@@ -900,12 +928,15 @@
     $("close-others").addEventListener("click", closeOthers);
     $("open-settings").addEventListener("click", openSettings);
     $("settings-form").addEventListener("submit", submitSettings);
+    $("settings-apply").addEventListener("click", applySettingsForm);
     $("settings-cancel").addEventListener("click", () => $("settings-dialog").close());
+    $("settings-dialog").addEventListener("close", restoreSettingsSnapshot);
     $("settings-reset").addEventListener("click", () => {
       applyScrollback(null);
       applyStatsInterval(null);
       applyFontSize(null);
       applyFontFamily(null);
+      settingsSnapshot = null;
       $("settings-dialog").close();
     });
     // Ctrl+Shift+D duplicates the active session (capture phase: before xterm sees it).
