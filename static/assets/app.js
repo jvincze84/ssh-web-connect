@@ -299,6 +299,10 @@
           el("span", { text: label }), el("div", { class: "stat-bar" }, fill), val));
         this.statEls[key] = { fill, val };
       }
+      this.loadVal = el("span", { class: "stat-val", text: "--" });
+      this.loadEl = el("div", { class: "stat", title: "Load average (1, 5, 15 min)" },
+        el("span", { text: "Load" }), this.loadVal);
+      bar.append(this.loadEl);
       return bar;
     }
 
@@ -311,6 +315,13 @@
         fill.style.width = ok ? `${Math.max(0, Math.min(100, n))}%` : "0";
         fill.className = "stat-fill" + (ok && n >= 90 ? " crit" : ok && n >= 75 ? " warn" : "");
       }
+      // Load average is not a percentage: shown as numbers, coloured by 1 min load per core.
+      const load = !msg.error && Array.isArray(msg.load) ? msg.load.map(Number) : [];
+      const okLoad = load.length === 3 && load.every(Number.isFinite);
+      const perCore = okLoad ? load[0] / (Number(msg.cores) || 1) : 0;
+      this.loadVal.textContent = okLoad ? load.map((n) => n.toFixed(2)).join(" ") : "n/a";
+      this.loadVal.className = "stat-val" + (perCore >= 1 ? " crit" : perCore >= 0.75 ? " warn" : "");
+      this.loadEl.title = "Load average (1, 5, 15 min)" + (okLoad ? `, ${msg.cores} CPU core(s)` : "");
     }
 
     // (Re)start periodic polling; the server enforces the 10 s minimum as well.
@@ -802,7 +813,7 @@
     si.value = String(effectiveStatsInterval());
     si.disabled = !state.ui.stats_enabled;
     $("stats-hint").textContent = state.ui.stats_enabled
-      ? `CPU / memory / disk usage of the remote host (${state.ui.stats_min_interval} to ${MAX_STATS_INTERVAL} s; server default ${state.ui.stats_interval}).`
+      ? `CPU / memory / disk usage and load average of the remote host (${state.ui.stats_min_interval} to ${MAX_STATS_INTERVAL} s; server default ${state.ui.stats_interval}).`
       : "The status bar is disabled by the server configuration.";
     $("scrollback-hint").textContent =
       `Lines kept per terminal (100 to ${state.ui.scrollback_max}; server default ${state.ui.scrollback}). ` +

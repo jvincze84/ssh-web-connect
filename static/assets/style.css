@@ -139,6 +139,8 @@ body { display: flex; flex-direction: column; }
 .stat-fill.warn { background: var(--warn); }
 .stat-fill.crit { background: var(--danger); }
 .stat-val { min-width: 3.2em; color: var(--text); font-variant-numeric: tabular-nums; }
+.stat-val.warn { color: var(--warn); }
+.stat-val.crit { color: var(--danger); }
 .statusbar.stale .stat-fill { opacity: .35; }
 
 .empty-state {

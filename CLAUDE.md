@@ -32,7 +32,7 @@ The UI, logs, code comments and docs are all **in English**.
 - `app/errors.py`: `classify_error(exc, host, known_hosts_path, username)` maps connect
   failures to `(error_code, user_message, detail)`. `detail` is audit-only.
 - `app/stats.py`: fixed `STATS_COMMAND` (run via `conn.run` on a separate exec channel) and
-  `parse_stats()` -> `{cpu, mem, disk}` percentages. `STATS_MIN_INTERVAL = 10` s.
+  `parse_stats()` -> `{cpu, mem, disk}` percentages plus `load` ([1, 5, 15] min) and `cores`. `STATS_MIN_INTERVAL = 10` s.
 - `static/`: `index.html`, `assets/app.js` (an IIFE, no build step), `assets/style.css`.
 - `frontend/package.json` + lock: pinned xterm.js and `@fontsource/*` font packages. The
   Dockerfile copies the xterm UMD bundles to `static/assets/vendor/`, and
@@ -60,7 +60,7 @@ Client → server, JSON text frames:
 Server → client: **binary** frames carry raw terminal output. JSON text frames are
 `status` (`connecting|connected|closed`, `closed` has a `reason`), `error`
 (`{"type":"error","code":"<error_code>","message":"..."}`), `idle_warning`
-(`{"type":"idle_warning","seconds_left":N}`) and `pong`, and `stats` (`{"type":"stats","cpu":N,"mem":N,"disk":N}` in %, or `{"type":"stats","error":true}`). Never put `error_detail` in a
+(`{"type":"idle_warning","seconds_left":N}`) and `pong`, and `stats` (`{"type":"stats","cpu":N,"mem":N,"disk":N,"load":[N,N,N],"cores":N}`, cpu/mem/disk in %, or `{"type":"stats","error":true}`). Never put `error_detail` in a
 browser message.
 
 ## Front end behaviour notes

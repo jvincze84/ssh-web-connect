@@ -1,4 +1,4 @@
-"""Remote host resource stats (CPU, memory, disk "/") collected over SSH.
+"""Remote host resource stats (CPU, memory, disk "/", load average) collected over SSH.
 
 The command is a fixed string run in a separate exec channel of the existing SSH
 connection; nothing from the client is ever interpolated into it. Linux only
@@ -18,7 +18,9 @@ STATS_COMMAND = (
     "a=$(head -n1 /proc/stat); sleep 1; b=$(head -n1 /proc/stat); "
     'echo "$a"; echo "$b"; '
     'grep -E "^(MemTotal|MemAvailable):" /proc/meminfo; '
-    "df -P / | tail -n1'"
+    "df -P / | tail -n1; "
+    'cat /proc/loadavg; grep -c "^cpu[0-9]" /proc/stat'
+    "'"
 )
 
 
@@ -36,8 +38,10 @@ def _pct(value: float) -> int:
 
 
 def parse_stats(output: str) -> Optional[dict]:
-    """Parse STATS_COMMAND output into {"cpu","mem","disk"} percentages (0-100).
+    """Parse STATS_COMMAND output into {"cpu","mem","disk","load","cores"}.
 
+    cpu/mem/disk are percentages (0-100), load is the [1, 5, 15] minute load
+    average and cores the number of online CPUs (to put the load in proportion).
     Returns None when the output is not what we expect.
     """
     try:
@@ -54,6 +58,10 @@ def parse_stats(output: str) -> Optional[dict]:
         mem_pct = _pct(100 * (1 - mem["MemAvailable"] / mem["MemTotal"]))
 
         disk_pct = _pct(int(lines[4].split()[4].rstrip("%")))
+
+        load1, load5, load15 = (float(v) for v in lines[5].split()[:3])
+        cores = max(1, int(lines[6]))
     except (IndexError, KeyError, ValueError, ZeroDivisionError):
         return None
-    return {"cpu": cpu, "mem": mem_pct, "disk": disk_pct}
+    return {"cpu": cpu, "mem": mem_pct, "disk": disk_pct,
+            "load": [load1, load5, load15], "cores": cores}

@@ -215,6 +215,14 @@ groups:
 - Open: not verified in a real browser; no E2E test (the in-process asyncssh test server has no exec
   support for the command), only unit tests for the parser and config bounds.
 
+## Follow-up: load average in the status bar (implemented)
+
+- 1/5/15 min load average after CPU / Mem / Disk, as numbers without a bar (it has no 0-100 range).
+- Decision: coloured by the 1 min load per CPU core (yellow >= 0.75, red >= 1.0), so the server also
+  sends `cores` (`cpuN` lines in `/proc/stat`); the core count is in the tooltip. No new config key.
+- Tests: parser samples extended, plus one test that runs the real `STATS_COMMAND` locally.
+- Open: not verified in a real browser.
+
 ## Follow-up: "Close others" button (implemented)
 
 - Top bar button `✕ Close others` between Duplicate and Settings: closes every tab except the

@@ -87,7 +87,7 @@ class UIConfig(_Strict):
     # per-browser override.
     scrollback: int = Field(default=10000, ge=100, le=1_000_000)
     scrollback_max: int = Field(default=100_000, ge=100, le=1_000_000)
-    # Status bar with remote CPU / memory / disk "/" usage. The default polling
+    # Status bar with remote CPU / memory / disk "/" usage and load average. The default polling
     # interval can be overridden per browser (never below 10 s).
     # Characters that delimit a word on double-click selection (xterm.js wordSeparator;
     # the default is xterm.js' own). Every character in the string is a separator.
