@@ -215,6 +215,25 @@ groups:
 - Open: not verified in a real browser; no E2E test (the in-process asyncssh test server has no exec
   support for the command), only unit tests for the parser and config bounds.
 
+## Follow-up: load average in the status bar (implemented)
+
+- 1/5/15 min load average after CPU / Mem / Disk, as numbers without a bar (it has no 0-100 range).
+- Decision: coloured by the 1 min load per CPU core (yellow >= 0.75, red >= 1.0), so the server also
+  sends `cores` (`cpuN` lines in `/proc/stat`); the core count is in the tooltip. No new config key.
+- Tests: parser samples extended, plus one test that runs the real `STATS_COMMAND` locally.
+- Open: not verified in a real browser.
+
+## Follow-up: "Close others" button (implemented)
+
+- Top bar button `✕ Close others` between Duplicate and Settings: closes every tab except the
+  active one. Disabled when there is no active tab or only one tab.
+- One confirmation for the batch (only when at least one of them is connected or connecting),
+  instead of one `confirm()` per tab.
+- Graceful close: `Session.destroy()` now closes the WebSocket with code 1000; the server treats
+  it as `client_closed`, closes the SSH process and connection (`wait_closed`, 5 s) and writes
+  `ssh.disconnected`. No protocol or backend change.
+- Open: not verified in a real browser.
+
 ## Cross-cutting
 
 - **Protocol additions** (update CLAUDE.md "WebSocket protocol"):
@@ -244,3 +263,32 @@ container. If it is ever recreated by another user, run
 `sudo chown 10001:10001 config/known_hosts` or `chmod 644 config/known_hosts`.
 To get longer sessions right now: raise `server.idle_timeout` in `config/config.yaml`
 (or `0` to disable) and run `docker compose restart`.
+
+## Follow-up: configurable word separator (implemented)
+
+- `ui.word_separator` (string, default = xterm.js default ` ()[]{}',"``), passed to `/api/hosts` and used
+  as the xterm `wordSeparator` for double-click selection. Every character is a separator (no `|` list syntax).
+  Config-only, no per-browser override.
+
+## Follow-up: terminal font selection (implemented)
+
+- Settings dialog (gear icon) has a "Font" select: "System default" (the original stack
+  `ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace`, unchanged default) or one of
+  eight bundled fonts: Cascadia Code, Fira Code, IBM Plex Mono, Inconsolata, JetBrains Mono,
+  Roboto Mono, Source Code Pro, Ubuntu Mono. Stored per browser in localStorage
+  (`ssh-manager.fontfamily`), applied to open terminals immediately. No config key.
+- Decision: fonts are bundled (pinned `@fontsource/*` npm packages, OFL/UFL licensed) instead of
+  relying on locally installed fonts, so the choice looks the same on every machine. Served from
+  the app (`font-src 'self'`, no CSP change); about 640 KB in the image, loaded lazily by the
+  browser only for the selected font. Only latin + latin-ext subsets, weights 400 and 700.
+- Open: not verified in a real browser (rendering and cell metrics after switching fonts).
+
+## Follow-up: Apply button in the settings dialog (implemented)
+
+- Buttons: `Use default`, `Cancel`, `Apply`, `Save`. Apply validates and applies the values to the
+  open terminals but keeps the dialog open, so font / size changes can be previewed behind it.
+- Decision: Cancel and Escape revert to the values from when the dialog was opened (snapshot),
+  even after Apply; only Save (or "Use default") keeps the change. Apply writes localStorage like
+  Save, the revert writes the old values back.
+- The settings dialog backdrop is lighter (15% instead of 60%) so the terminal stays visible.
+- Open: not verified in a real browser.

@@ -223,6 +223,7 @@ def test_http_requires_identity_and_sets_headers(tmp_path):
         assert r.json()["hosts"][0]["group"] == "G"
         assert r.json()["ui"] == {
             "scrollback": 10000, "scrollback_max": 100000,
+            "word_separator": " ()[]{}',\"`",
             "stats_enabled": True, "stats_interval": 60, "stats_min_interval": 10,
         }
         assert "frame-ancestors 'none'" in r.headers["content-security-policy"]

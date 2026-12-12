@@ -32,11 +32,13 @@ The UI, logs, code comments and docs are all **in English**.
 - `app/errors.py`: `classify_error(exc, host, known_hosts_path, username)` maps connect
   failures to `(error_code, user_message, detail)`. `detail` is audit-only.
 - `app/stats.py`: fixed `STATS_COMMAND` (run via `conn.run` on a separate exec channel) and
-  `parse_stats()` -> `{cpu, mem, disk}` percentages. `STATS_MIN_INTERVAL = 10` s.
+  `parse_stats()` -> `{cpu, mem, disk}` percentages plus `load` ([1, 5, 15] min) and `cores`. `STATS_MIN_INTERVAL = 10` s.
 - `static/`: `index.html`, `assets/app.js` (an IIFE, no build step), `assets/style.css`.
-- `frontend/package.json` + lock: pinned xterm.js packages. The Dockerfile copies
-  their UMD bundles to `static/assets/vendor/`. That folder is gitignored and not
-  committed.
+- `frontend/package.json` + lock: pinned xterm.js and `@fontsource/*` font packages. The
+  Dockerfile copies the xterm UMD bundles to `static/assets/vendor/`, and
+  `frontend/build-fonts.mjs` copies the fonts (latin + latin-ext, 400/700, woff2) to
+  `vendor/fonts/` and generates `vendor/fonts/fonts.css` from the packages' own CSS. That
+  folder is gitignored and not committed.
 - `tests/test_app.py`: unit tests and an end-to-end test using an in-process asyncssh
   server.
 
@@ -58,7 +60,7 @@ Client → server, JSON text frames:
 Server → client: **binary** frames carry raw terminal output. JSON text frames are
 `status` (`connecting|connected|closed`, `closed` has a `reason`), `error`
 (`{"type":"error","code":"<error_code>","message":"..."}`), `idle_warning`
-(`{"type":"idle_warning","seconds_left":N}`) and `pong`, and `stats` (`{"type":"stats","cpu":N,"mem":N,"disk":N}` in %, or `{"type":"stats","error":true}`). Never put `error_detail` in a
+(`{"type":"idle_warning","seconds_left":N}`) and `pong`, and `stats` (`{"type":"stats","cpu":N,"mem":N,"disk":N,"load":[N,N,N],"cores":N}`, cpu/mem/disk in %, or `{"type":"stats","error":true}`). Never put `error_detail` in a
 browser message.
 
 ## Front end behaviour notes
@@ -72,6 +74,19 @@ browser message.
   every `effectiveStatsInterval()` seconds (server default `ui.stats_interval` 60, per-browser
   override in localStorage, min 10). The terminal lives in `.term-host`; the `ResizeObserver` watches
   that element, not the pane. Stats traffic must not count as idle activity.
+- "Close others" (`closeOthers()`) closes all tabs except the active one with a single confirm.
+  Every tab close goes through `Session.destroy()`, which closes the WebSocket with code 1000 so the
+  server shuts the SSH connection down cleanly (`client_closed` in the audit log).
+- Terminal font: `TERMINAL_FONTS` in `app.js` must match `PACKAGES` in `frontend/build-fonts.mjs`.
+  The choice (font id) is kept in localStorage; "System default" is the original font stack.
+  A web font is passed to xterm.js only after `document.fonts.load()` finished
+  (`state.loadedFonts`), because xterm measures the cell size when `fontFamily` changes.
+- Settings dialog: Apply (`applySettingsForm()`) previews on open terminals without closing; Save
+  applies and closes. `openSettings()` takes a snapshot, and the dialog's `close` event restores it
+  unless Save or "Use default" cleared it (Cancel/Escape revert Apply). New settings must be added
+  to the snapshot too. The settings dialog has a lighter `::backdrop` so the preview is visible.
+- Double-click word selection uses `ui.word_separator` (string of separator chars, from `/api/hosts`
+  `ui`) as the xterm.js `wordSeparator` option.
 - Double-clicking a host in the connect dialog submits the form when the key is filled
   (`requestSubmit()`, so `submitDialog` validation still applies).
 
@@ -102,7 +117,7 @@ docker compose up -d --build
 - CSP: no inline `<script>`, no inline event handlers, no CDNs. `style-src` allows
   `'unsafe-inline'` only because xterm.js injects `<style>` elements.
 - The front end must never store the key in localStorage, sessionStorage or cookies.
-  (Only the non-secret scrollback and font size numbers are kept in localStorage.) Reconnect
+  (Only the non-secret scrollback, font size, font choice and stats interval are kept in localStorage.) Reconnect
   and duplicate may reuse the key only when the user ticked "Keep key"; never retain
   it silently.
 - Run a single uvicorn worker: the session limits are kept in process memory.

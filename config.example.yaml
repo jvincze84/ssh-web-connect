@@ -39,7 +39,10 @@ ui:
   # Scrollback lines per terminal, and the upper bound for the per-browser override.
   scrollback: 10000
   scrollback_max: 100000
-  # Status bar under each terminal: remote CPU / memory / disk "/" usage (Linux hosts).
+  # Characters that end a word on double-click selection: every character in the
+  # string is a separator (space included). Default is xterm.js'. Example: add @ and ;
+  # word_separator: " ()[]{}',\"`@;"
+  # Status bar under each terminal: remote CPU / memory / disk "/" usage and load average (Linux hosts).
   # It runs a fixed read-only command on the host every stats_interval seconds.
   # Users can change the interval in the settings dialog (minimum 10 s).
   stats_enabled: true

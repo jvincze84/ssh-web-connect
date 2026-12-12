@@ -16,17 +16,32 @@
     activeId: null,
     nextId: 1,
     rememberedKey: null, // { key, passphrase } kept only in memory
-    ui: { scrollback: 10000, scrollback_max: 100000, stats_enabled: true, stats_interval: 60, stats_min_interval: 10 }, // server defaults (/api/hosts)
+    ui: { scrollback: 10000, scrollback_max: 100000, word_separator: " ()[]{}',\"`", stats_enabled: true, stats_interval: 60, stats_min_interval: 10 }, // server defaults (/api/hosts)
     userScrollback: null, // per-browser override (non-secret, kept in localStorage)
     userStatsInterval: null, // per-browser override, seconds
     userFontSize: null,   // per-browser override (non-secret, kept in localStorage)
+    userFontFamily: null, // id from TERMINAL_FONTS, per-browser override (localStorage)
+    loadedFonts: new Set(), // TERMINAL_FONTS ids whose web font has finished loading
   };
 
   const SCROLLBACK_KEY = "ssh-manager.scrollback";
   const FONTSIZE_KEY = "ssh-manager.fontsize";
+  const FONTFAMILY_KEY = "ssh-manager.fontfamily";
   const STATS_KEY = "ssh-manager.stats-interval";
   const MAX_STATS_INTERVAL = 3600;
   const DEFAULT_FONT_SIZE = 14, MIN_FONT_SIZE = 8, MAX_FONT_SIZE = 32;
+  const DEFAULT_FONT_STACK = 'ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace';
+  // Bundled web fonts (vendor/fonts/fonts.css, built by frontend/build-fonts.mjs; keep in sync).
+  const TERMINAL_FONTS = [
+    { id: "cascadia-code", label: "Cascadia Code", family: "Cascadia Code" },
+    { id: "fira-code", label: "Fira Code", family: "Fira Code" },
+    { id: "ibm-plex-mono", label: "IBM Plex Mono", family: "IBM Plex Mono" },
+    { id: "inconsolata", label: "Inconsolata", family: "Inconsolata" },
+    { id: "jetbrains-mono", label: "JetBrains Mono", family: "JetBrains Mono" },
+    { id: "roboto-mono", label: "Roboto Mono", family: "Roboto Mono" },
+    { id: "source-code-pro", label: "Source Code Pro", family: "Source Code Pro" },
+    { id: "ubuntu-mono", label: "Ubuntu Mono", family: "Ubuntu Mono" },
+  ];
   // Errors that retrying with the same key/input cannot fix: ask for the key again.
   const KEY_ERRORS = new Set(["key_invalid", "key_passphrase_required", "key_passphrase_wrong", "auth_rejected"]);
 
@@ -36,6 +51,47 @@
 
   function effectiveFontSize() {
     return state.userFontSize || DEFAULT_FONT_SIZE;
+  }
+
+  function findFont(id) {
+    return TERMINAL_FONTS.find((f) => f.id === id) || null;
+  }
+
+  // The chosen web font is only handed to xterm.js once it has loaded: xterm measures the cell
+  // size when the option changes, and measuring a fallback font gives wrong cell metrics.
+  function effectiveFontFamily() {
+    const f = findFont(state.userFontFamily);
+    if (!f || !state.loadedFonts.has(f.id)) return DEFAULT_FONT_STACK;
+    return `"${f.family}", ${DEFAULT_FONT_STACK}`;
+  }
+
+  function refreshTerminalFonts() {
+    const family = effectiveFontFamily();
+    for (const s of state.tabs.values()) {
+      if (s.term.options.fontFamily === family) continue;
+      s.term.options.fontFamily = family;
+      s.doFit();
+    }
+  }
+
+  async function loadTerminalFont(id) {
+    const f = findFont(id);
+    if (!f || state.loadedFonts.has(f.id)) { refreshTerminalFonts(); return; }
+    try {
+      await Promise.all([
+        document.fonts.load(`400 16px "${f.family}"`),
+        document.fonts.load(`700 16px "${f.family}"`),
+      ]);
+      if (document.fonts.check(`16px "${f.family}"`)) state.loadedFonts.add(f.id);
+    } catch (e) { /* font unavailable: keep the default stack */ }
+    if (state.userFontFamily === f.id) refreshTerminalFonts();
+  }
+
+  function loadUserFontFamily() {
+    try {
+      const id = localStorage.getItem(FONTFAMILY_KEY);
+      if (findFont(id)) state.userFontFamily = id;
+    } catch (e) { /* storage unavailable */ }
   }
 
   function effectiveStatsInterval() {
@@ -170,10 +226,11 @@
 
       this.term = new window.Terminal({
         cursorBlink: true,
-        fontFamily: 'ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace',
+        fontFamily: effectiveFontFamily(),
         fontSize: effectiveFontSize(),
         scrollback: effectiveScrollback(),
         allowProposedApi: false,
+        wordSeparator: state.ui.word_separator,
         rightClickSelectsWord: false,
         theme: { background: "#0f1115", foreground: "#d8dee9" },
       });
@@ -242,6 +299,10 @@
           el("span", { text: label }), el("div", { class: "stat-bar" }, fill), val));
         this.statEls[key] = { fill, val };
       }
+      this.loadVal = el("span", { class: "stat-val", text: "--" });
+      this.loadEl = el("div", { class: "stat", title: "Load average (1, 5, 15 min)" },
+        el("span", { text: "Load" }), this.loadVal);
+      bar.append(this.loadEl);
       return bar;
     }
 
@@ -254,6 +315,13 @@
         fill.style.width = ok ? `${Math.max(0, Math.min(100, n))}%` : "0";
         fill.className = "stat-fill" + (ok && n >= 90 ? " crit" : ok && n >= 75 ? " warn" : "");
       }
+      // Load average is not a percentage: shown as numbers, coloured by 1 min load per core.
+      const load = !msg.error && Array.isArray(msg.load) ? msg.load.map(Number) : [];
+      const okLoad = load.length === 3 && load.every(Number.isFinite);
+      const perCore = okLoad ? load[0] / (Number(msg.cores) || 1) : 0;
+      this.loadVal.textContent = okLoad ? load.map((n) => n.toFixed(2)).join(" ") : "n/a";
+      this.loadVal.className = "stat-val" + (perCore >= 1 ? " crit" : perCore >= 0.75 ? " warn" : "");
+      this.loadEl.title = "Load average (1, 5, 15 min)" + (okLoad ? `, ${msg.cores} CPU core(s)` : "");
     }
 
     // (Re)start periodic polling; the server enforces the 10 s minimum as well.
@@ -501,7 +569,9 @@
     }
 
     destroy() {
-      try { if (this.ws) this.ws.close(); } catch (e) { /* ignore */ }
+      // Normal closure (1000): the server then closes the SSH channel and connection
+      // cleanly and audits ssh.disconnected with reason client_closed.
+      try { if (this.ws) this.ws.close(1000, "client closed"); } catch (e) { /* ignore */ }
       this.stopStats();
       this.resizeObserver.disconnect();
       if (this.fitRaf) cancelAnimationFrame(this.fitRaf);
@@ -532,6 +602,7 @@
 
   function updateToolbar() {
     $("dup-tab").disabled = !state.tabs.has(state.activeId);
+    $("close-others").disabled = !state.tabs.has(state.activeId) || state.tabs.size < 2;
   }
 
   // Create a session (or reuse `target` for a reconnect) and connect it.
@@ -585,6 +656,20 @@
     } else {
       $("empty-state").hidden = state.tabs.size > 0;
     }
+    updateToolbar();
+  }
+
+  // Close every tab except the active one, with a single confirmation.
+  function closeOthers() {
+    const others = [...state.tabs.values()].filter((s) => s.id !== state.activeId);
+    if (!others.length) return;
+    const live = others.filter((s) => s.status === "connected" || s.status === "connecting").length;
+    if (live && !confirm(`Close ${others.length} other tab(s)? ${live} active session(s) will be disconnected.`)) return;
+    for (const s of others) {
+      s.destroy();
+      state.tabs.delete(s.id);
+    }
+    $("empty-state").hidden = state.tabs.size > 0;
     updateToolbar();
   }
 
@@ -717,17 +802,29 @@
     input.max = String(state.ui.scrollback_max);
     input.value = String(effectiveScrollback());
     $("fontsize-input").value = String(effectiveFontSize());
+    const ff = $("fontfamily-input");
+    ff.replaceChildren(
+      el("option", { value: "" }, "System default"),
+      ...TERMINAL_FONTS.map((f) => el("option", { value: f.id }, f.label)),
+    );
+    ff.value = state.userFontFamily || "";
     const si = $("stats-interval-input");
     si.min = String(state.ui.stats_min_interval);
     si.value = String(effectiveStatsInterval());
     si.disabled = !state.ui.stats_enabled;
     $("stats-hint").textContent = state.ui.stats_enabled
-      ? `CPU / memory / disk usage of the remote host (${state.ui.stats_min_interval} to ${MAX_STATS_INTERVAL} s; server default ${state.ui.stats_interval}).`
+      ? `CPU / memory / disk usage and load average of the remote host (${state.ui.stats_min_interval} to ${MAX_STATS_INTERVAL} s; server default ${state.ui.stats_interval}).`
       : "The status bar is disabled by the server configuration.";
     $("scrollback-hint").textContent =
       `Lines kept per terminal (100 to ${state.ui.scrollback_max}; server default ${state.ui.scrollback}). ` +
       "Large values multiplied by many tabs use a lot of browser memory.";
     $("settings-error").textContent = "";
+    settingsSnapshot = {
+      scrollback: state.userScrollback,
+      statsInterval: state.userStatsInterval,
+      fontSize: state.userFontSize,
+      fontFamily: state.userFontFamily,
+    };
     $("settings-dialog").showModal();
     input.focus();
   }
@@ -767,26 +864,58 @@
     }
   }
 
-  function submitSettings(ev) {
-    ev.preventDefault();
+  function applyFontFamily(id) {
+    state.userFontFamily = findFont(id) ? id : null;
+    try {
+      if (state.userFontFamily) localStorage.setItem(FONTFAMILY_KEY, state.userFontFamily);
+      else localStorage.removeItem(FONTFAMILY_KEY);
+    } catch (e) { /* storage unavailable */ }
+    loadTerminalFont(state.userFontFamily);
+  }
+
+  // Values when the dialog was opened: Apply previews changes on the open terminals, and
+  // closing without Save (Cancel, Escape) restores these.
+  let settingsSnapshot = null;
+
+  function restoreSettingsSnapshot() {
+    const snap = settingsSnapshot;
+    settingsSnapshot = null;
+    if (!snap) return;
+    if (state.userScrollback !== snap.scrollback) applyScrollback(snap.scrollback);
+    if (state.userStatsInterval !== snap.statsInterval) applyStatsInterval(snap.statsInterval);
+    if (state.userFontSize !== snap.fontSize) applyFontSize(snap.fontSize);
+    if (state.userFontFamily !== snap.fontFamily) applyFontFamily(snap.fontFamily);
+  }
+
+  // Validates the form and applies it to all terminals. Returns false on a validation error.
+  function applySettingsForm() {
+    $("settings-error").textContent = "";
     const n = parseInt($("scrollback-input").value, 10);
     if (!Number.isFinite(n) || n < 100 || n > state.ui.scrollback_max) {
       $("settings-error").textContent = `Scrollback: enter a number between 100 and ${state.ui.scrollback_max}.`;
-      return;
+      return false;
     }
     const f = parseInt($("fontsize-input").value, 10);
     if (!Number.isFinite(f) || f < MIN_FONT_SIZE || f > MAX_FONT_SIZE) {
       $("settings-error").textContent = `Font size: enter a number between ${MIN_FONT_SIZE} and ${MAX_FONT_SIZE}.`;
-      return;
+      return false;
     }
     const si = parseInt($("stats-interval-input").value, 10);
     if (state.ui.stats_enabled && (!Number.isFinite(si) || si < state.ui.stats_min_interval || si > MAX_STATS_INTERVAL)) {
       $("settings-error").textContent = `Status bar interval: enter a number between ${state.ui.stats_min_interval} and ${MAX_STATS_INTERVAL}.`;
-      return;
+      return false;
     }
     if (state.ui.stats_enabled) applyStatsInterval(si === state.ui.stats_interval ? null : si);
     applyScrollback(n === state.ui.scrollback ? null : n);
     applyFontSize(f === DEFAULT_FONT_SIZE ? null : f);
+    applyFontFamily($("fontfamily-input").value || null);
+    return true;
+  }
+
+  function submitSettings(ev) {
+    ev.preventDefault();
+    if (!applySettingsForm()) return;
+    settingsSnapshot = null; // saved: keep the new values
     $("settings-dialog").close();
   }
 
@@ -802,16 +931,23 @@
   // ------------------------------------------------------------------- init
   async function init() {
     loadUserFontSize();
+    loadUserFontFamily();
+    loadTerminalFont(state.userFontFamily);
     $("new-tab").addEventListener("click", openDialog);
     $("empty-new").addEventListener("click", openDialog);
     $("dup-tab").addEventListener("click", duplicateActive);
+    $("close-others").addEventListener("click", closeOthers);
     $("open-settings").addEventListener("click", openSettings);
     $("settings-form").addEventListener("submit", submitSettings);
+    $("settings-apply").addEventListener("click", applySettingsForm);
     $("settings-cancel").addEventListener("click", () => $("settings-dialog").close());
+    $("settings-dialog").addEventListener("close", restoreSettingsSnapshot);
     $("settings-reset").addEventListener("click", () => {
       applyScrollback(null);
       applyStatsInterval(null);
       applyFontSize(null);
+      applyFontFamily(null);
+      settingsSnapshot = null;
       $("settings-dialog").close();
     });
     // Ctrl+Shift+D duplicates the active session (capture phase: before xterm sees it).
