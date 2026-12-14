@@ -602,7 +602,12 @@
 
   function updateToolbar() {
     $("dup-tab").disabled = !state.tabs.has(state.activeId);
+    $("close-tab").disabled = !state.tabs.has(state.activeId);
+    $("close-menu-btn").disabled = state.tabs.size === 0;
     $("close-others").disabled = !state.tabs.has(state.activeId) || state.tabs.size < 2;
+    const ended = [...state.tabs.values()].filter(isInactive).length;
+    $("close-inactive").disabled = ended === 0;
+    $("close-inactive").textContent = ended ? `Close inactive (${ended})` : "Close inactive";
   }
 
   // Create a session (or reuse `target` for a reconnect) and connect it.
@@ -659,18 +664,56 @@
     updateToolbar();
   }
 
+  // The session has ended (disconnected, timed out or failed) and the tab is only history.
+  function isInactive(s) {
+    return s.status === "closed" || s.status === "error";
+  }
+
+  // Close several tabs at once; keeps the active tab if it survives.
+  function closeTabs(sessions) {
+    for (const s of sessions) {
+      s.destroy();
+      state.tabs.delete(s.id);
+    }
+    const ids = [...state.tabs.keys()];
+    activate(state.tabs.has(state.activeId) ? state.activeId : (ids.length ? ids[ids.length - 1] : null));
+  }
+
   // Close every tab except the active one, with a single confirmation.
   function closeOthers() {
     const others = [...state.tabs.values()].filter((s) => s.id !== state.activeId);
     if (!others.length) return;
-    const live = others.filter((s) => s.status === "connected" || s.status === "connecting").length;
+    const live = others.filter((s) => !isInactive(s)).length;
     if (live && !confirm(`Close ${others.length} other tab(s)? ${live} active session(s) will be disconnected.`)) return;
-    for (const s of others) {
-      s.destroy();
-      state.tabs.delete(s.id);
+    closeTabs(others);
+  }
+
+  // Close every tab whose session has ended. Nothing is disconnected, so no confirmation.
+  function closeInactive() {
+    closeTabs([...state.tabs.values()].filter(isInactive));
+  }
+
+  // ------------------------------------------------------------- close menu
+  function setCloseMenu(open) {
+    $("close-menu").hidden = !open;
+    $("close-menu-btn").setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function closeMenuKeydown(ev) {
+    if ($("close-menu").hidden) return;
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      setCloseMenu(false);
+      $("close-menu-btn").focus();
+    } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      const items = [...$("close-menu").querySelectorAll(".menu-item:not(:disabled)")];
+      if (!items.length) return;
+      const step = ev.key === "ArrowDown" ? 1 : -1;
+      const cur = items.indexOf(document.activeElement);
+      const next = cur < 0 ? (step > 0 ? 0 : items.length - 1) : (cur + step + items.length) % items.length;
+      items[next].focus();
     }
-    $("empty-state").hidden = state.tabs.size > 0;
-    updateToolbar();
   }
 
   // ----------------------------------------------------------------- dialog
@@ -936,7 +979,17 @@
     $("new-tab").addEventListener("click", openDialog);
     $("empty-new").addEventListener("click", openDialog);
     $("dup-tab").addEventListener("click", duplicateActive);
-    $("close-others").addEventListener("click", closeOthers);
+    $("close-tab").addEventListener("click", () => closeSession(state.activeId));
+    $("close-menu-btn").addEventListener("click", () => setCloseMenu($("close-menu").hidden));
+    $("close-others").addEventListener("click", () => { setCloseMenu(false); closeOthers(); });
+    $("close-inactive").addEventListener("click", () => { setCloseMenu(false); closeInactive(); });
+    $("close-group").addEventListener("keydown", closeMenuKeydown);
+    // Dismiss the menu on a click or focus change outside it (capture: before xterm).
+    for (const type of ["pointerdown", "focusin"]) {
+      document.addEventListener(type, (ev) => {
+        if (!$("close-group").contains(ev.target)) setCloseMenu(false);
+      }, true);
+    }
     $("open-settings").addEventListener("click", openSettings);
     $("settings-form").addEventListener("submit", submitSettings);
     $("settings-apply").addEventListener("click", applySettingsForm);

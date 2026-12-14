@@ -15,7 +15,15 @@
     <nav id="tabs" class="tabs" role="tablist" aria-label="Sessions"></nav>
     <button id="new-tab" class="btn btn-primary" type="button" title="New connection">+ New</button>
     <button id="dup-tab" class="btn" type="button" title="Duplicate the active session (Ctrl+Shift+D)" disabled>&#x29c9; Duplicate</button>
-    <button id="close-others" class="btn" type="button" title="Close all tabs except the active one" disabled>&#x2715; Close others</button>
+    <div id="close-group" class="split-btn">
+      <button id="close-tab" class="btn" type="button" title="Close the active tab" disabled>&#x2715; Close</button>
+      <button id="close-menu-btn" class="btn" type="button" title="More close options" aria-label="More close options"
+              aria-haspopup="menu" aria-expanded="false" aria-controls="close-menu" disabled>&#x25be;</button>
+      <div id="close-menu" class="menu" role="menu" aria-label="Close tabs" hidden>
+        <button id="close-others" class="menu-item" type="button" role="menuitem" title="Close all tabs except the active one" disabled>Close others</button>
+        <button id="close-inactive" class="menu-item" type="button" role="menuitem" title="Close tabs whose session has ended (disconnected, timed out or failed)" disabled>Close inactive</button>
+      </div>
+    </div>
     <button id="open-settings" class="btn" type="button" title="Settings" aria-label="Settings">&#x2699;</button>
     <div id="current-user" class="current-user" title="Logged in user"></div>
   </header>

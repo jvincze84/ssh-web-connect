@@ -235,6 +235,40 @@ body { display: flex; flex-direction: column; }
   white-space: nowrap;
 }
 
+/* Split button: main action plus a drop-down menu. */
+.split-btn { position: relative; display: flex; flex: none; }
+.split-btn > .btn { white-space: nowrap; }
+.split-btn > .btn:first-child { border-radius: 6px 0 0 6px; }
+.split-btn > .btn:nth-child(2) { border-radius: 0 6px 6px 0; margin-left: -1px; padding: 6px 8px; }
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 100%;
+  padding: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.menu[hidden] { display: none; }
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.menu-item:hover:not(:disabled), .menu-item:focus-visible { background: var(--border); outline: none; }
+.menu-item:disabled { opacity: 0.45; cursor: default; }
+
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn:disabled:hover { border-color: var(--border); }
 

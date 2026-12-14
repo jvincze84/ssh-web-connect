@@ -67,6 +67,9 @@ user, with the same key rules.
   already filled in (and a user is selected); with an empty key it just focuses the key field.
 - Tabs can be reordered by dragging one onto another (a blue marker shows the drop side).
   The order is kept only until the page is reloaded.
+- **Close** (top bar) closes the active tab. The arrow next to it opens a menu:
+  **Close others** closes every tab except the active one, **Close inactive** closes every
+  tab whose session has ended (disconnected, idle timeout or failed connection).
 
 ### Clipboard
 

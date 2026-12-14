@@ -234,6 +234,17 @@ groups:
   `ssh.disconnected`. No protocol or backend change.
 - Open: not verified in a real browser.
 
+## Follow-up: Close split button (implemented)
+
+- The `Close others` button became a split button: `✕ Close` closes the active tab, the `▾` menu has
+  `Close others` (unchanged behaviour) and `Close inactive (N)`.
+- Decision: inactive = status `closed` or `error` (disconnected, idle timeout, failed connect);
+  connecting tabs are not touched. No confirmation, since nothing is disconnected, but the
+  terminal history of those tabs is lost. If the active tab is closed too, the last remaining tab
+  becomes active.
+- Menu: Escape, outside click or focus change dismisses it; arrow keys move between items.
+- Verified in headless Chromium with a fake WebSocket (ad hoc script, not in the repo).
+
 ## Cross-cutting
 
 - **Protocol additions** (update CLAUDE.md "WebSocket protocol"):

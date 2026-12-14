@@ -74,7 +74,9 @@ browser message.
   every `effectiveStatsInterval()` seconds (server default `ui.stats_interval` 60, per-browser
   override in localStorage, min 10). The terminal lives in `.term-host`; the `ResizeObserver` watches
   that element, not the pane. Stats traffic must not count as idle activity.
-- "Close others" (`closeOthers()`) closes all tabs except the active one with a single confirm.
+- Close split button (`#close-group`): `Close` closes the active tab (`closeSession()`); the menu has
+  "Close others" (`closeOthers()`, all tabs except the active one, single confirm) and "Close inactive"
+  (`closeInactive()`, tabs in status `closed` or `error`, see `isInactive()`; no confirm).
   Every tab close goes through `Session.destroy()`, which closes the WebSocket with code 1000 so the
   server shuts the SSH connection down cleanly (`client_closed` in the audit log).
 - Terminal font: `TERMINAL_FONTS` in `app.js` must match `PACKAGES` in `frontend/build-fonts.mjs`.
