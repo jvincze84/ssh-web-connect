@@ -21,7 +21,7 @@ jobs:
     with:
       image-name: ssh-web-connect
       dockerhub-readme: true
-      platforms: linux/amd64,linux/arm64
+      platforms: linux/amd64,linux/arm64,linux/arm/v7
     secrets:
       REGISTRY_URL: ${{ secrets.REGISTRY_URL }}
       REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
