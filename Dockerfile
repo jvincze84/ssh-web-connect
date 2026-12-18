@@ -16,6 +16,13 @@ RUN npm ci --ignore-scripts --no-audit --no-fund \
 # ---- Stage 2: Python dependencies --------------------------------------------
 FROM python:3.13-slim AS builder
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+# arm/v7 has no prebuilt wheels for cffi, httptools and uvloop, so they need a compiler.
+# Only this stage gets it; the runtime stage copies just the venv.
+RUN if [ "$(dpkg --print-architecture)" = "armhf" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends build-essential libffi-dev \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
 COPY requirements.txt /tmp/requirements.txt
 RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip install --upgrade pip \

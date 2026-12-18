@@ -303,3 +303,10 @@ To get longer sessions right now: raise `server.idle_timeout` in `config/config.
   Save, the revert writes the old values back.
 - The settings dialog backdrop is lighter (15% instead of 60%) so the terminal stays visible.
 - Open: not verified in a real browser.
+
+## Follow-up: arm/v7 image build (implemented)
+
+- The v1.1.3 build failed on `linux/arm/v7`: no `gcc` to compile `cffi`, `httptools`, `uvloop`.
+- Decision: `build-essential` and `libffi-dev` are installed in the `builder` stage only when the
+  architecture is `armhf`, so the amd64 and arm64 builds are unchanged.
+- Open: the arm/v7 build is not verified yet (needs the next GitHub Actions run).

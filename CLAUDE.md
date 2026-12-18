@@ -130,6 +130,9 @@ docker compose up -d --build
 
 - The stats command is a fixed string wrapped in `sh -c '...'` (login shell independent); never
   interpolate client data into it. Linux only (`/proc`, `df`); elsewhere the bar shows "n/a".
+- The image is built for amd64, arm64 and arm/v7. On arm/v7 `cffi`, `httptools` and `uvloop` have
+  no wheels and are compiled, so the Dockerfile's `builder` stage installs a compiler on `armhf` only.
+  A dependency bump may need more build packages there.
 - asyncssh calls `getpass.getuser()`. `ssh_session.py` sets `USER` as a fallback
   so arbitrary container UIDs work.
 - Encrypted OpenSSH-format keys need `bcrypt` (`asyncssh[bcrypt]`).
